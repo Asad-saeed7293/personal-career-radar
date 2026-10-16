@@ -1,0 +1,20 @@
+from fastapi import Query
+
+from app.schemas.discovery_schemas import DiscoveryFilters
+
+
+def pagination_params(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+) -> tuple[int, int]:
+    return page, page_size
+
+
+def discovery_filters(
+    category: str | None = Query(None),
+    source_slug: str | None = Query(None),
+    min_score: float | None = Query(None),
+    search: str | None = Query(None),
+    sort: str = Query("score"),
+) -> DiscoveryFilters:
+    return DiscoveryFilters(category=category, source_slug=source_slug, min_score=min_score, search=search, sort=sort)
