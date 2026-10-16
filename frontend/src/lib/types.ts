@@ -153,6 +153,17 @@ export interface AppSettings {
   enabled_source_slugs: string[];
 }
 
+export interface SourceRun {
+  id: number;
+  source_id: number;
+  started_at: string;
+  finished_at: string | null;
+  status: string;
+  items_found: number;
+  items_new: number;
+  error_message: string | null;
+}
+
 export interface SchedulerRun {
   id: number;
   job_name: string;
