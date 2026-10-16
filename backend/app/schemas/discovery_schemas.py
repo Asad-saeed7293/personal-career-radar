@@ -47,3 +47,16 @@ class SourceRunSummary(BaseModel):
 class RefreshSummary(BaseModel):
     runs: list[SourceRunSummary]
     total_new: int
+
+
+class SourceRunRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_id: int
+    started_at: datetime
+    finished_at: datetime | None
+    status: str
+    items_found: int
+    items_new: int
+    error_message: str | None
