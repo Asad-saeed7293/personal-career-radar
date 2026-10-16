@@ -22,3 +22,12 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def init_models_import() -> None:
+    """Import every model module so Base.metadata is fully populated.
+
+    Deferred (function-local) import: models import Base from this module,
+    so importing them at module level here would be circular.
+    """
+    from app.models import briefing, discovery, mission, project, settings, skill  # noqa: F401
