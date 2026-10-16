@@ -1,19 +1,32 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import briefings, dashboard, discoveries, health, missions, skills
+from app.api.routes import briefings, dashboard, discoveries, export, health, missions, projects, resources, settings as settings_routes, skills
 from app.config import get_settings
+from app.services.scheduler_service import SchedulerService
 from app.utils.errors import ApiError
 
 logger = logging.getLogger("app")
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    scheduler_service = SchedulerService()
+    scheduler_service.start()
+    app.state.scheduler_service = scheduler_service
+    try:
+        yield
+    finally:
+        scheduler_service.shutdown()
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="AI Learning Engine API")
+    app = FastAPI(title="AI Learning Engine API", lifespan=_lifespan)
 
     app.add_middleware(
         CORSMiddleware,
@@ -44,6 +57,10 @@ def create_app() -> FastAPI:
     app.include_router(skills.router, prefix="/api")
     app.include_router(missions.router, prefix="/api")
     app.include_router(briefings.router, prefix="/api")
+    app.include_router(settings_routes.router, prefix="/api")
+    app.include_router(export.router, prefix="/api")
+    app.include_router(projects.router, prefix="/api")
+    app.include_router(resources.router, prefix="/api")
 
     return app
 
