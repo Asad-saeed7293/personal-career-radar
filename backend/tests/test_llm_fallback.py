@@ -8,7 +8,11 @@ from app.models.mission import Mission
 from app.services.llm.base import LLMProviderError
 from app.services.llm.null_provider import NullProvider
 from app.services.llm.openai_provider import OpenAIProvider
-from app.services.llm.provider_factory import generate_with_fallback, get_llm_provider
+from app.services.llm.provider_factory import (
+    generate_with_fallback,
+    generate_with_fallback_tracked,
+    get_llm_provider,
+)
 
 OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions"
 
@@ -137,3 +141,41 @@ async def test_generate_with_fallback_falls_back_to_null_on_timeout():
     provider = OpenAIProvider(api_key="sk-test", base_url="https://api.openai.com/v1", model="gpt-4o-mini")
     result = await generate_with_fallback(provider, "generate_recap", _mission())
     assert len(result.review_questions) == 5
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_generate_with_fallback_tracked_reports_primary_success():
+    respx.post(OPENAI_CHAT_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                '{"headline_summary": "Big news", "model_releases": [], '
+                                '"repos_to_explore": [], "papers": [], "recommended_resource": null, '
+                                '"concept_to_study": "RAG", "mission_suggestion": "Build a RAG demo", '
+                                '"estimated_learning_time_minutes": 90, "low_priority_notes": []}'
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+    )
+    provider = OpenAIProvider(api_key="sk-test", base_url="https://api.openai.com/v1", model="gpt-4o-mini")
+    result, used_primary = await generate_with_fallback_tracked(provider, "generate_briefing", _discoveries())
+    assert used_primary is True
+    assert result.headline_summary == "Big news"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_generate_with_fallback_tracked_reports_fallback_used():
+    respx.post(OPENAI_CHAT_URL).mock(side_effect=httpx.TimeoutException("timed out"))
+    provider = OpenAIProvider(api_key="sk-test", base_url="https://api.openai.com/v1", model="gpt-4o-mini")
+    result, used_primary = await generate_with_fallback_tracked(provider, "generate_briefing", _discoveries())
+    assert used_primary is False
+    assert result.concept_to_study
