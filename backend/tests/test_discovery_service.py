@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.models.discovery import Discovery, Source
+from app.models.discovery import Discovery, Source, SourceRun
 from app.models.mission import Mission
 from app.services.collectors.base import CollectorError, RawDiscovery
 from app.services.discovery_service import run_discovery_refresh
@@ -104,3 +104,71 @@ async def test_refresh_never_touches_existing_missions(db_session):
     reloaded = db_session.query(Mission).filter_by(id=mission_id).one()
     assert reloaded.title == "Existing Mission"
     assert reloaded.status == "in_progress"
+
+
+@pytest.mark.asyncio
+async def test_independent_collectors_run_concurrently(db_session):
+    import asyncio
+
+    ready = asyncio.Event()
+    entered: list[str] = []
+
+    class BarrierCollector:
+        def __init__(self, slug: str):
+            self.slug = slug
+
+        async def collect(self, client):
+            entered.append(self.slug)
+            if len(entered) == 3:
+                ready.set()
+            await asyncio.wait_for(ready.wait(), timeout=0.5)
+            return [_raw(f"{self.slug} repo", f"https://example.com/{self.slug}", self.slug)]
+
+    collectors = [BarrierCollector(slug) for slug in ("one", "two", "three")]
+    summary = await run_discovery_refresh(db_session, collectors=collectors)
+
+    assert summary.total_new == 3
+    assert set(entered) == {"one", "two", "three"}
+
+
+@pytest.mark.asyncio
+async def test_arxiv_rate_limit_enters_cooldown_without_refetching(db_session):
+    source = Source(slug="arxiv", name="arXiv", kind="research", base_url="https://arxiv.org")
+    db_session.add(source)
+    db_session.flush()
+    now = now_utc()
+    db_session.add(
+        SourceRun(
+            source_id=source.id,
+            started_at=now - timedelta(minutes=5),
+            finished_at=now - timedelta(minutes=5),
+            status="failed",
+            items_found=0,
+            items_new=0,
+            error_message="upstream rate limit reached (HTTP 429)",
+        )
+    )
+    db_session.commit()
+
+    class MustNotFetch:
+        slug = "arxiv"
+
+        async def collect(self, client):
+            raise AssertionError("arXiv must remain in cooldown")
+
+    summary = await run_discovery_refresh(db_session, collectors=[MustNotFetch()])
+
+    assert summary.runs[0].status == "cooldown"
+    assert "HTTP 429" in summary.runs[0].error_message
+    assert db_session.query(SourceRun).count() == 1
+
+
+@pytest.mark.asyncio
+async def test_refresh_keeps_a_failed_source_isolated_when_other_sources_succeed(db_session):
+    failing = FakeCollector("arxiv", error=CollectorError("arxiv", "upstream rate limit reached (HTTP 429)"))
+    working = FakeCollector("github", items=[_raw("Concurrent source", "https://example.com/concurrent")])
+
+    summary = await run_discovery_refresh(db_session, collectors=[failing, working])
+
+    assert summary.total_new == 1
+    assert {run.source_slug: run.status for run in summary.runs} == {"arxiv": "failed", "github": "success"}

@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCreateProject, useProjects } from "@/hooks/use-projects";
 
 export default function ProjectsPage() {
-  const { data: projects, isLoading, isError } = useProjects();
+  const { data: projects, isLoading, isError, refetch, isFetching } = useProjects();
   const createProject = useCreateProject();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -53,7 +53,14 @@ export default function ProjectsPage() {
       </Card>
 
       {isLoading && <Skeleton className="h-32 w-full" />}
-      {isError && <p className="text-sm text-destructive">Could not load projects.</p>}
+      {isError && (
+        <p role="alert" className="flex items-center gap-3 text-sm text-destructive">
+          Could not load projects.
+          <Button size="sm" variant="outline" disabled={isFetching} onClick={() => refetch()}>
+            {isFetching ? "Retrying..." : "Retry"}
+          </Button>
+        </p>
+      )}
 
       {projects && projects.length === 0 && (
         <p className="text-sm text-muted-foreground">

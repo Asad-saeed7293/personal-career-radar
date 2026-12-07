@@ -2,14 +2,14 @@ from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
 
-from app.database import get_db
 from app.main import create_app
+from tests.conftest import override_test_admin
 from app.models.discovery import Source, SourceRun
 
 
 def _build_client(db_session):
     app = create_app()
-    app.dependency_overrides[get_db] = lambda: db_session
+    override_test_admin(app, db_session)
     return TestClient(app)
 
 

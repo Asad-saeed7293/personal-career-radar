@@ -1,7 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiGet, apiPost } from "@/lib/api-client";
+import { apiGet, apiPatch, apiPost } from "@/lib/api-client";
 import type { Mission, MissionCreatePayload } from "@/lib/types";
+
+export type MissionEditPayload = Partial<
+  Pick<
+    Mission,
+    | "title"
+    | "objective"
+    | "use_case"
+    | "prerequisites"
+    | "required_tools"
+    | "plan_steps"
+    | "code_deliverables"
+    | "tests_and_acceptance"
+    | "priority"
+    | "estimated_hours"
+    | "deadline_at"
+    | "scheduled_for"
+    | "completion_notes"
+  >
+> & { acceptance_criteria?: string[] };
 
 export function useMissions() {
   return useQuery({
@@ -22,7 +41,10 @@ export function useCreateMission() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: MissionCreatePayload) => apiPost<Mission>("/missions", payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["missions"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["missions"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
+    },
   });
 }
 
@@ -31,7 +53,23 @@ export function useCreateMissionFromDiscovery() {
   return useMutation({
     mutationFn: (discoveryId: number) =>
       apiPost<Mission>(`/missions/from-discovery/${discoveryId}`, { size: "normal" }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["missions"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["missions"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
+    },
+  });
+}
+
+export function useUpdateMission() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ missionId, ...payload }: MissionEditPayload & { missionId: number }) =>
+      apiPatch<Mission>(`/missions/${missionId}`, payload),
+    onSuccess: (mission) => {
+      queryClient.invalidateQueries({ queryKey: ["missions"] });
+      queryClient.invalidateQueries({ queryKey: ["missions", mission.id] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
+    },
   });
 }
 
@@ -50,6 +88,7 @@ export function useUpdateMissionStatus() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["missions"] });
       queryClient.invalidateQueries({ queryKey: ["missions", variables.missionId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
     },
   });
 }

@@ -14,7 +14,10 @@ from app.schemas.mission_schemas import MissionRead
 from app.schemas.project_schemas import ProjectRead
 from app.schemas.skill_schemas import SkillRead
 
-router = APIRouter()
+from app.api.deps_auth import require_current_user
+
+
+router = APIRouter(dependencies=[Depends(require_current_user)])
 
 
 @router.get("/export")

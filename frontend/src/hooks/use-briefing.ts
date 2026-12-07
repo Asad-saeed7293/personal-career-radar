@@ -13,8 +13,8 @@ export function useLatestBriefing() {
 
 export function useGenerateBriefing() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => apiPost<Briefing>("/briefings/generate"),
+  return useMutation<Briefing, Error, boolean>({
+    mutationFn: (force) => apiPost<Briefing>(`/briefings/generate${force ? "?force=true" : ""}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["briefing"] }),
   });
 }

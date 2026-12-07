@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.discovery import Discovery
@@ -44,6 +45,12 @@ class SkillService:
         self.repo = SkillRepo(db)
 
     def record_completion(self, mission: Mission) -> SkillAssessment:
+        existing = self.db.execute(
+            select(SkillAssessment).where(SkillAssessment.mission_id == mission.id).limit(1)
+        ).scalar_one_or_none()
+        if existing is not None:
+            return existing
+
         key = _infer_skill_key(self.db, mission)
         name = key.replace("_", " ").title()
         skill = self.repo.get_or_create(name=name, category=key)

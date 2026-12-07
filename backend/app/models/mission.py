@@ -6,9 +6,11 @@ from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, Stri
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.auth import OwnedRecord
+from app.models.discovery import Discovery
 
 
-class Mission(Base):
+class Mission(OwnedRecord, Base):
     __tablename__ = "missions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -35,10 +37,12 @@ class Mission(Base):
     known_costs: Mapped[str | None] = mapped_column(String(512), nullable=True)
     portfolio_potential: Mapped[str | None] = mapped_column(Text, nullable=True)
     skill_tag: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    generation_provider: Mapped[str] = mapped_column(String(32), default="unknown")
 
     acceptance_criteria: Mapped[list["AcceptanceCriterion"]] = relationship(
         back_populates="mission", cascade="all, delete-orphan"
     )
+    discovery: Mapped["Discovery | None"] = relationship()
 
 
 class AcceptanceCriterion(Base):

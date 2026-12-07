@@ -8,9 +8,11 @@ from typing import TYPE_CHECKING
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.config import Settings, get_settings
 from app.database import SessionLocal
+from app.models.auth import User
 from app.models.settings import SchedulerRun
 from app.services.briefing_service import BriefingService
 from app.services.discovery_service import run_discovery_refresh
@@ -34,7 +36,10 @@ def _run_job_body(
     detail: str | None = None
     try:
         asyncio.run(run_discovery_refresh(db, collectors=collectors))
-        asyncio.run(BriefingService(db).generate_for_today())
+        active_users = db.scalars(select(User).where(User.is_active.is_(True), User.setup_pending.is_(False))).all()
+        for user in active_users:
+            db.info["user_id"] = user.id
+            asyncio.run(BriefingService(db).generate_for_today())
         status = "success"
     except Exception as exc:  # noqa: BLE001 - a bad run must never kill the scheduler process
         logger.exception("Scheduled job %s failed", JOB_NAME)

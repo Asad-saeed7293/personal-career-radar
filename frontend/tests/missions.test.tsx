@@ -24,6 +24,23 @@ const SAMPLE_DISCOVERY: Discovery = {
   relevance_score: 80,
   score_breakdown: {},
   implementation_potential: "high",
+  source_slug: "github",
+  is_bookmarked: false,
+  is_read: false,
+  repository_language: null,
+  repository_stars: null,
+  repository_activity_at: null,
+  repository_owner: null,
+  repository_forks: null,
+  repository_license: null,
+  repository_topics: [],
+  career_relevance_score: 70,
+  career_relevance_reason: "Matches your selected interests: SQL.",
+  matched_interests: ["SQL"],
+  recommended_action: "Explore",
+  estimated_learning_minutes: 45,
+  age_label: "Recent",
+  is_stale: false,
 };
 
 function sampleMission(overrides: Partial<Mission> = {}): Mission {
@@ -62,18 +79,22 @@ function sampleMission(overrides: Partial<Mission> = {}): Mission {
 
 describe("Missions", () => {
   it("creates a mission from a discovery", async () => {
-    let called = false;
+    let submitted: { discovery_id?: number; source_url?: string } | null = null;
     server.use(
-      http.post("http://localhost:8000/api/missions/from-discovery/1", () => {
-        called = true;
+      http.post("http://localhost:8000/api/missions", async ({ request }) => {
+        submitted = (await request.json()) as { discovery_id?: number; source_url?: string };
         return HttpResponse.json(sampleMission());
       }),
     );
 
     renderWithProviders(<DiscoveryCard discovery={SAMPLE_DISCOVERY} />);
-    fireEvent.click(screen.getByRole("button", { name: /create mission/i }));
+    fireEvent.click(screen.getByRole("button", { name: /add to my plan/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save task linked to this source/i }));
 
-    await waitFor(() => expect(called).toBe(true));
+    await waitFor(() => {
+      expect(submitted?.discovery_id).toBe(SAMPLE_DISCOVERY.id);
+      expect(submitted?.source_url).toBe(SAMPLE_DISCOVERY.url);
+    });
   });
 
   it("updates status and moves the mission to a different board column", async () => {
@@ -103,6 +124,7 @@ describe("Missions", () => {
           criterionId: params.criterionId as string,
           body: (await request.json()) as { is_met: boolean },
         });
+
         return HttpResponse.json(sampleMission());
       }),
       http.post("http://localhost:8000/api/missions/1/status", () => HttpResponse.json(sampleMission())),
@@ -117,6 +139,43 @@ describe("Missions", () => {
       expect(calls).toHaveLength(1);
       expect(calls[0].criterionId).toBe("1");
       expect(calls[0].body.is_met).toBe(true);
+    });
+  });
+
+  it("requires checked criteria and persisted evidence before completing a mission", async () => {
+    let criteria = sampleMission().acceptance_criteria;
+    let completionBody: { status?: string; completion_notes?: string } | null = null;
+    server.use(
+      http.get("http://localhost:8000/api/missions/1", () => HttpResponse.json(sampleMission({ acceptance_criteria: criteria }))),
+      http.post("http://localhost:8000/api/missions/1/criteria/:criterionId", async ({ params, request }) => {
+        const body = (await request.json()) as { is_met: boolean };
+        criteria = criteria.map((criterion) =>
+          criterion.id === Number(params.criterionId) ? { ...criterion, is_met: body.is_met } : criterion,
+        );
+        return HttpResponse.json(sampleMission({ acceptance_criteria: criteria }));
+      }),
+      http.post("http://localhost:8000/api/missions/1/status", async ({ request }) => {
+        completionBody = (await request.json()) as { status?: string; completion_notes?: string };
+        return HttpResponse.json(sampleMission({ status: "completed" }));
+      }),
+    );
+
+    renderWithProviders(<MissionDetail missionId={1} />);
+    const complete = await screen.findByRole("button", { name: /submit evidence & complete/i });
+    expect(complete).toBeDisabled();
+
+    fireEvent.click(screen.getByLabelText("Criterion A"));
+    await waitFor(() => expect(criteria[0].is_met).toBe(true));
+    fireEvent.click(screen.getByLabelText("Criterion B"));
+    await waitFor(() => expect(criteria[1].is_met).toBe(true));
+    fireEvent.change(screen.getByLabelText(/completion evidence/i), {
+      target: { value: "Built and tested the prototype; all acceptance checks passed." },
+    });
+    fireEvent.click(complete);
+
+    await waitFor(() => {
+      expect(completionBody?.status).toBe("completed");
+      expect(completionBody?.completion_notes).toContain("all acceptance checks passed");
     });
   });
 

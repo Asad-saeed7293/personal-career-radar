@@ -3,11 +3,14 @@ annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
 APScheduler==3.11.3
+argon2-cffi==25.1.0
 certifi==2026.7.22
 click==8.5.0
 colorama==0.4.6
 fastapi==0.143.3
 feedparser==6.0.14
+cryptography==46.0.3
+email-validator==2.3.0
 feedparser-sgmllib==2.1.0
 h11==0.16.0
 httpcore==1.0.9

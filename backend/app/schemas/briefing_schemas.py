@@ -18,3 +18,4 @@ class BriefingRead(BaseModel):
     mission_discovery_id: int | None
     low_priority_ids: list[int]
     llm_used: bool
+    generation_provider: str

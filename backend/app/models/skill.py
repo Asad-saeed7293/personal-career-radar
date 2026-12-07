@@ -2,23 +2,25 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.auth import OwnedRecord
 
 
-class Skill(Base):
+class Skill(OwnedRecord, Base):
     __tablename__ = "skills"
+    __table_args__ = (UniqueConstraint("owner_id", "name", name="uq_skills_owner_name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(128), unique=True)
+    name: Mapped[str] = mapped_column(String(128))
     category: Mapped[str] = mapped_column(String(64))
     level: Mapped[str] = mapped_column(String(16), default="beginner")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class SkillAssessment(Base):
+class SkillAssessment(OwnedRecord, Base):
     __tablename__ = "skill_assessments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -30,7 +32,7 @@ class SkillAssessment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
-class ReviewReminder(Base):
+class ReviewReminder(OwnedRecord, Base):
     __tablename__ = "review_reminders"
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -18,6 +18,14 @@ describe("DashboardPage", () => {
           skills_by_level: { beginner: 3 },
         }),
       ),
+      http.get("http://localhost:8000/api/discoveries", () =>
+        HttpResponse.json({ items: [], total: 0, page: 1, page_size: 3 }),
+      ),
+      http.get("http://localhost:8000/api/missions", () => HttpResponse.json([])),
+      http.get("http://localhost:8000/api/briefings/latest", () =>
+        HttpResponse.json({ error: { code: "not_found", message: "No briefing" } }, { status: 404 }),
+      ),
+      http.get("http://localhost:8000/api/source-runs", () => HttpResponse.json([])),
     );
 
     renderWithProviders(<DashboardPage />);

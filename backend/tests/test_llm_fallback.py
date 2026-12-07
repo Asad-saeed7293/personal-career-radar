@@ -70,7 +70,12 @@ def test_factory_returns_null_provider_when_no_api_key():
 
 
 def test_factory_returns_openai_provider_when_api_key_set():
-    settings = Settings(openai_api_key="sk-test", openai_base_url="https://api.openai.com/v1", openai_model="gpt-4o-mini")
+    settings = Settings(
+        llm_provider="openai",
+        openai_api_key="sk-test",
+        openai_base_url="https://api.openai.com/v1",
+        openai_model="gpt-4o-mini",
+    )
     provider = get_llm_provider(settings)
     assert isinstance(provider, OpenAIProvider)
 
@@ -78,7 +83,7 @@ def test_factory_returns_openai_provider_when_api_key_set():
 @pytest.mark.asyncio
 @respx.mock
 async def test_openai_provider_valid_response_is_parsed():
-    respx.post(OPENAI_CHAT_URL).mock(
+    route = respx.post(OPENAI_CHAT_URL).mock(
         return_value=httpx.Response(
             200,
             json={
@@ -101,6 +106,7 @@ async def test_openai_provider_valid_response_is_parsed():
     result = await provider.generate_briefing(_discoveries())
     assert result.headline_summary == "Big news"
     assert result.concept_to_study == "RAG"
+    assert route.calls.last.request.headers["Authorization"] == "Bearer sk-test"
 
 
 @pytest.mark.asyncio

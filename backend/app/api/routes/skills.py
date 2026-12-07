@@ -9,7 +9,10 @@ from app.schemas.skill_schemas import ReminderRead, RoadmapResponse, SkillRead
 from app.services.skill_service import SkillService
 from app.utils.errors import ApiError
 
-router = APIRouter()
+from app.api.deps_auth import require_current_user
+
+
+router = APIRouter(dependencies=[Depends(require_current_user)])
 
 
 @router.get("/skills", response_model=list[SkillRead])

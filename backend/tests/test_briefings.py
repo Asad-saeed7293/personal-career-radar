@@ -63,6 +63,20 @@ async def test_generate_is_idempotent_for_same_karachi_date(db_session):
 
 
 @pytest.mark.asyncio
+async def test_explicit_regeneration_refreshes_same_briefing_from_new_sources(db_session):
+    first_discovery = _add_discovery(db_session, "First Repo", "github_repo", 80)
+    service = BriefingService(db_session)
+    first = await service.generate_for_today()
+
+    new_discovery = _add_discovery(db_session, "More Relevant SQL RAG Repo", "github_repo", 99)
+    regenerated = await service.generate_for_today(force=True)
+
+    assert regenerated.id == first.id
+    assert regenerated.headline_discovery_ids == [new_discovery.id]
+    assert first_discovery.id not in regenerated.headline_discovery_ids
+
+
+@pytest.mark.asyncio
 async def test_few_discoveries_yields_shorter_not_fabricated_briefing(db_session):
     _add_discovery(db_session, "Solo Repo", "github_repo", 50)
     service = BriefingService(db_session)
@@ -71,6 +85,19 @@ async def test_few_discoveries_yields_shorter_not_fabricated_briefing(db_session
 
     mentioned = set(briefing.repos_to_explore) | set(briefing.model_releases) | set(briefing.papers)
     assert mentioned <= {"Solo Repo"}
+
+
+@pytest.mark.asyncio
+async def test_llm_used_is_false_when_resolved_provider_is_null(db_session):
+    from app.services.llm.null_provider import NullProvider
+
+    _add_discovery(db_session, "Repo One", "github_repo", 80)
+    service = BriefingService(db_session, provider=NullProvider())
+
+    briefing = await service.generate_for_today()
+
+    assert briefing.llm_used is False
+    assert briefing.generation_provider == "template"
 
 
 @pytest.mark.asyncio

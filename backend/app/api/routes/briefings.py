@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -8,7 +8,10 @@ from app.schemas.briefing_schemas import BriefingRead
 from app.services.briefing_service import BriefingService
 from app.utils.errors import ApiError
 
-router = APIRouter()
+from app.api.deps_auth import require_current_user
+
+
+router = APIRouter(dependencies=[Depends(require_current_user)])
 
 
 @router.get("/briefings/latest", response_model=BriefingRead)
@@ -28,6 +31,9 @@ def get_briefing_by_date(briefing_date: date, db: Session = Depends(get_db)) -> 
 
 
 @router.post("/briefings/generate", response_model=BriefingRead)
-async def generate_briefing(db: Session = Depends(get_db)) -> BriefingRead:
-    briefing = await BriefingService(db).generate_for_today()
+async def generate_briefing(
+    force: bool = Query(False),
+    db: Session = Depends(get_db),
+) -> BriefingRead:
+    briefing = await BriefingService(db).generate_for_today(force=force)
     return BriefingRead.model_validate(briefing)

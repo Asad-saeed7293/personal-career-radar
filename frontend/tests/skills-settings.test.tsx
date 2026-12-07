@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -34,15 +34,72 @@ describe("Skills and Settings", () => {
           scheduler_hour: 8,
           scheduler_minute: 0,
           timezone: "Asia/Karachi",
+          provider: "gemini",
+          model: "gemini-2.5-flash",
+          endpoint: "",
+          key_configured: false,
           llm_configured: false,
           enabled_source_slugs: ["github"],
+          available_source_slugs: ["hacker_news", "arxiv", "github", "huggingface", "openai_news", "google_ai_blog"],
+          career_interests: [{ name: "Power BI", level: "not_assessed", priority: 5 }],
+          daily_time_budget_minutes: 45,
         }),
       ),
+      http.get("http://localhost:8000/api/source-runs", () => HttpResponse.json([])),
     );
 
     renderWithProviders(<SettingsPage />);
 
     expect(await screen.findByText(/llm not configured/i)).toBeInTheDocument();
+  });
+
+  it("saves the enabled research source selection", async () => {
+    let savedSources: string[] | null = null;
+    server.use(
+      http.get("http://localhost:8000/api/settings", () =>
+        HttpResponse.json({
+          scheduler_hour: 8,
+          scheduler_minute: 0,
+          timezone: "Asia/Karachi",
+          provider: "template",
+          model: "deterministic",
+          endpoint: "",
+          key_configured: false,
+          llm_configured: false,
+          enabled_source_slugs: ["github"],
+          available_source_slugs: ["hacker_news", "arxiv", "github", "huggingface", "openai_news", "google_ai_blog"],
+          career_interests: [{ name: "Power BI", level: "not_assessed", priority: 5 }],
+          daily_time_budget_minutes: 45,
+        }),
+      ),
+      http.get("http://localhost:8000/api/source-runs", () => HttpResponse.json([])),
+      http.put("http://localhost:8000/api/settings", async ({ request }) => {
+        const body = (await request.json()) as { enabled_source_slugs: string[] };
+        savedSources = body.enabled_source_slugs;
+        return HttpResponse.json({
+          scheduler_hour: 8,
+          scheduler_minute: 0,
+          timezone: "Asia/Karachi",
+          provider: "template",
+          model: "deterministic",
+          endpoint: "",
+          key_configured: false,
+          llm_configured: false,
+          enabled_source_slugs: body.enabled_source_slugs,
+          available_source_slugs: ["hacker_news", "arxiv", "github", "huggingface", "openai_news", "google_ai_blog"],
+          career_interests: [{ name: "Power BI", level: "not_assessed", priority: 5 }],
+          daily_time_budget_minutes: 45,
+        });
+      }),
+    );
+
+    renderWithProviders(<SettingsPage />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /arxiv/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save source selection/i }));
+
+    await waitFor(() => {
+      expect(savedSources).toEqual(["github", "arxiv"]);
+    });
   });
 
   it("lists real source and scheduler runs in history", async () => {

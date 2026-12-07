@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
-import DiscoveriesPage from "@/app/discoveries/page";
+import DiscoveriesPage from "@/app/discoveries/discoveries-view";
 
 import { server } from "./mocks/server";
 import { renderWithProviders } from "./test-utils";
@@ -21,10 +21,32 @@ const SAMPLE_DISCOVERY = {
   relevance_score: 80,
   score_breakdown: {},
   implementation_potential: "high",
+  source_slug: "github",
+  is_bookmarked: false,
+  is_read: false,
+  repository_language: "Python",
+  repository_stars: 12,
+  repository_activity_at: null,
+  repository_owner: null,
+  repository_forks: null,
+  repository_license: null,
+  repository_topics: [],
+  career_relevance_score: 70,
+  career_relevance_reason: "Matches your selected interests: Power BI.",
+  matched_interests: ["Power BI"],
+  recommended_action: "Explore",
+  estimated_learning_minutes: 45,
+  age_label: "Recent",
+  is_stale: false,
 };
+
+function mockSourceRuns() {
+  server.use(http.get("http://localhost:8000/api/source-runs", () => HttpResponse.json([])));
+}
 
 describe("DiscoveriesPage", () => {
   it("shows an empty state when there are no discoveries", async () => {
+    mockSourceRuns();
     server.use(
       http.get("http://localhost:8000/api/discoveries", () =>
         HttpResponse.json({ items: [], total: 0, page: 1, page_size: 20 }),
@@ -37,6 +59,7 @@ describe("DiscoveriesPage", () => {
   });
 
   it("filters by category", async () => {
+    mockSourceRuns();
     let lastUrl: URL | null = null;
     server.use(
       http.get("http://localhost:8000/api/discoveries", ({ request }) => {
@@ -53,9 +76,32 @@ describe("DiscoveriesPage", () => {
     await waitFor(() => {
       expect(lastUrl?.searchParams.get("category")).toBe("github_repo");
     });
+
+  });
+
+  it("passes saved and unread filters through to the API", async () => {
+    mockSourceRuns();
+    let lastUrl: URL | null = null;
+    server.use(
+      http.get("http://localhost:8000/api/discoveries", ({ request }) => {
+        lastUrl = new URL(request.url);
+        return HttpResponse.json({ items: [], total: 0, page: 1, page_size: 20 });
+      }),
+    );
+
+    renderWithProviders(<DiscoveriesPage />);
+    await screen.findByRole("checkbox", { name: /saved/i });
+    fireEvent.click(screen.getByRole("checkbox", { name: /saved/i }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /unread/i }));
+
+    await waitFor(() => {
+      expect(lastUrl?.searchParams.get("bookmarked_only")).toBe("true");
+      expect(lastUrl?.searchParams.get("unread_only")).toBe("true");
+    });
   });
 
   it("refresh button calls the refresh endpoint and refetches", async () => {
+    mockSourceRuns();
     let refreshCalled = false;
     server.use(
       http.get("http://localhost:8000/api/discoveries", () =>

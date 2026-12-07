@@ -6,10 +6,13 @@ from app.services.llm.base import BriefingContent, MissionContent, RecapContent
 
 
 class NullProvider:
-    name = "null"
+    name = "template"
 
     def is_configured(self) -> bool:
         return True
+
+    async def check_model(self) -> None:
+        return None
 
     async def generate_briefing(self, discoveries: list[Discovery]) -> BriefingContent:
         top = sorted(discoveries, key=lambda d: d.relevance_score, reverse=True)[:5]
@@ -49,7 +52,10 @@ class NullProvider:
         return MissionContent(
             title=f"Implement: {title}",
             objective=f"Understand and practically implement the ideas behind '{title}'.",
-            use_case="Apply this concept to a small BI/data-engineering-flavored prototype.",
+            use_case=(
+                "Apply this concept to a small BI/data analytics prototype, such as an insight assistant, "
+                "documented data workflow, or evaluated model integration."
+            ),
             prerequisites="Basic Python, familiarity with the relevant AI concept area.",
             required_tools=["Python", "pip"],
             plan_steps=[

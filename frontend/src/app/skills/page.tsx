@@ -3,11 +3,12 @@
 import { SkillRadar } from "@/components/charts/skill-radar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRoadmap, useSkills } from "@/hooks/use-skills";
 
 export default function SkillsPage() {
-  const { data: skills, isLoading, isError } = useSkills();
+  const { data: skills, isLoading, isError, refetch, isFetching } = useSkills();
   const { data: roadmap } = useRoadmap();
 
   return (
@@ -15,7 +16,14 @@ export default function SkillsPage() {
       <h1 className="text-2xl font-semibold">Skills & Roadmap</h1>
 
       {isLoading && <Skeleton className="h-48 w-full" />}
-      {isError && <p className="text-sm text-destructive">Could not load skills.</p>}
+      {isError && (
+        <p role="alert" className="flex items-center gap-3 text-sm text-destructive">
+          Could not load skills.
+          <Button size="sm" variant="outline" disabled={isFetching} onClick={() => refetch()}>
+            {isFetching ? "Retrying..." : "Retry"}
+          </Button>
+        </p>
+      )}
 
       {skills && skills.length === 0 && (
         <p className="text-sm text-muted-foreground">

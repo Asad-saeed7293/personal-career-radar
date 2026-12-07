@@ -1,7 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiGet, apiPut } from "@/lib/api-client";
-import type { AppSettings, SchedulerRun } from "@/lib/types";
+import { apiPost } from "@/lib/api-client";
+import type { AIProviderHealth, AppSettings, CareerInterest, SchedulerRun } from "@/lib/types";
+
+export type SettingsUpdatePayload = Partial<
+  Pick<
+    AppSettings,
+    | "scheduler_hour"
+    | "scheduler_minute"
+    | "enabled_source_slugs"
+    | "provider"
+    | "model"
+    | "endpoint"
+    | "career_interests"
+    | "daily_time_budget_minutes"
+  > & { career_interests?: CareerInterest[]; api_key?: string; remove_api_key?: boolean }
+>;
 
 export function useSettings() {
   return useQuery({
@@ -13,9 +28,14 @@ export function useSettings() {
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: Partial<Pick<AppSettings, "scheduler_hour" | "scheduler_minute" | "enabled_source_slugs">>) =>
-      apiPut<AppSettings>("/settings", payload),
+    mutationFn: (payload: SettingsUpdatePayload) => apiPut<AppSettings>("/settings", payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
+  });
+}
+
+export function useCheckAIProvider() {
+  return useMutation({
+    mutationFn: () => apiPost<AIProviderHealth>("/settings/ai/health"),
   });
 }
 

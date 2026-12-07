@@ -1,27 +1,19 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 
 import httpx
 
-from app.services.collectors.base import CollectorError, RawDiscovery
+from app.services.collectors.base import CollectorError, RawDiscovery, get_with_retry
 
 _TOP_STORIES_URL = "https://hacker-news.firebaseio.com/v0/topstories.json"
 _ITEM_URL = "https://hacker-news.firebaseio.com/v0/item/{item_id}.json"
 _MAX_ITEMS_TO_SCAN = 30
-_AI_KEYWORDS = (
-    "ai",
-    "llm",
-    "gpt",
-    "machine learning",
-    "neural",
-    "agent",
-    "openai",
-    "anthropic",
-    "claude",
-    "transformer",
-    "rag",
-    "embedding",
+_AI_KEYWORD_PATTERN = re.compile(
+    r"\bai\b|\bllm\b|\bgpt\b|\bml\b|\brag\b|machine learning|neural|agent|openai|anthropic|claude|"
+    r"transformer|embedding",
+    re.IGNORECASE,
 )
 
 
@@ -30,19 +22,24 @@ class HackerNewsCollector:
 
     async def collect(self, client: httpx.AsyncClient) -> list[RawDiscovery]:
         try:
-            response = await client.get(_TOP_STORIES_URL, timeout=10.0)
-            response.raise_for_status()
-            story_ids = response.json()[:_MAX_ITEMS_TO_SCAN]
+            response = await get_with_retry(client, _TOP_STORIES_URL, self.slug, timeout=10.0)
+            payload = response.json()
+            if not isinstance(payload, list):
+                raise CollectorError(self.slug, "top stories response was not a list")
+            story_ids = payload[:_MAX_ITEMS_TO_SCAN]
 
             items: list[RawDiscovery] = []
             for story_id in story_ids:
-                item_response = await client.get(_ITEM_URL.format(item_id=story_id), timeout=10.0)
-                item_response.raise_for_status()
+                item_response = await get_with_retry(
+                    client, _ITEM_URL.format(item_id=story_id), self.slug, timeout=10.0
+                )
                 item = item_response.json()
+                if not isinstance(item, dict):
+                    continue
                 if not item or item.get("type") != "story" or not item.get("url"):
                     continue
                 title = item.get("title", "")
-                if not any(keyword in title.lower() for keyword in _AI_KEYWORDS):
+                if not isinstance(title, str) or not _AI_KEYWORD_PATTERN.search(title):
                     continue
                 items.append(
                     RawDiscovery(
@@ -60,5 +57,5 @@ class HackerNewsCollector:
                     )
                 )
             return items
-        except httpx.HTTPError as exc:
-            raise CollectorError(self.slug, str(exc)) from exc
+        except (ValueError, TypeError, KeyError) as exc:
+            raise CollectorError(self.slug, "upstream returned malformed JSON") from exc

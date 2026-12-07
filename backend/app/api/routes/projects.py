@@ -7,7 +7,10 @@ from app.models.project import Project
 from app.schemas.project_schemas import ProjectCreate, ProjectRead
 from app.utils.timezone import now_utc
 
-router = APIRouter()
+from app.api.deps_auth import require_current_user
+
+
+router = APIRouter(dependencies=[Depends(require_current_user)])
 
 
 @router.get("/projects", response_model=list[ProjectRead])

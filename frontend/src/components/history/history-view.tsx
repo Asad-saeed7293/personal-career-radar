@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMissions } from "@/hooks/use-missions";
@@ -8,16 +10,41 @@ import { useSourceRuns } from "@/hooks/use-source-runs";
 import { formatKarachi } from "@/lib/format";
 
 export function HistoryView() {
-  const { data: sourceRuns, isLoading: sourceLoading } = useSourceRuns();
-  const { data: schedulerRuns, isLoading: schedulerLoading } = useSchedulerRuns();
-  const { data: missions, isLoading: missionsLoading } = useMissions();
+  const {
+    data: sourceRuns,
+    isLoading: sourceLoading,
+    isError: sourceError,
+    refetch: refetchSources,
+    isFetching: sourceFetching,
+  } = useSourceRuns();
+  const {
+    data: schedulerRuns,
+    isLoading: schedulerLoading,
+    isError: schedulerError,
+    refetch: refetchScheduler,
+    isFetching: schedulerFetching,
+  } = useSchedulerRuns();
+  const {
+    data: missions,
+    isLoading: missionsLoading,
+    isError: missionsError,
+    refetch: refetchMissions,
+    isFetching: missionsFetching,
+  } = useMissions();
+  const [now, setNow] = useState(0);
 
-  const now = Date.now();
+  useEffect(() => {
+    const updateNow = () => setNow(Date.now());
+    updateNow();
+    const interval = window.setInterval(updateNow, 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
   const completedOrOverdue =
     missions?.filter(
       (mission) =>
         mission.status === "completed" ||
-        (mission.status !== "skipped" && new Date(mission.deadline_at).getTime() < now),
+        (now > 0 && mission.status !== "skipped" && new Date(mission.deadline_at).getTime() < now),
     ) ?? [];
 
   return (
@@ -30,6 +57,14 @@ export function HistoryView() {
         </CardHeader>
         <CardContent>
           {sourceLoading && <Skeleton className="h-24 w-full" />}
+          {sourceError && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not load source runs.{" "}
+              <button className="underline" disabled={sourceFetching} onClick={() => refetchSources()}>
+                Retry
+              </button>
+            </p>
+          )}
           {sourceRuns && sourceRuns.length === 0 && (
             <p className="text-sm text-muted-foreground">No source runs yet.</p>
           )}
@@ -53,6 +88,14 @@ export function HistoryView() {
         </CardHeader>
         <CardContent>
           {schedulerLoading && <Skeleton className="h-24 w-full" />}
+          {schedulerError && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not load scheduler runs.{" "}
+              <button className="underline" disabled={schedulerFetching} onClick={() => refetchScheduler()}>
+                Retry
+              </button>
+            </p>
+          )}
           {schedulerRuns && schedulerRuns.length === 0 && (
             <p className="text-sm text-muted-foreground">No scheduled runs yet.</p>
           )}
@@ -76,6 +119,14 @@ export function HistoryView() {
         </CardHeader>
         <CardContent>
           {missionsLoading && <Skeleton className="h-24 w-full" />}
+          {missionsError && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not load missions.{" "}
+              <button className="underline" disabled={missionsFetching} onClick={() => refetchMissions()}>
+                Retry
+              </button>
+            </p>
+          )}
           {completedOrOverdue.length === 0 && (
             <p className="text-sm text-muted-foreground">No completed or overdue missions yet.</p>
           )}

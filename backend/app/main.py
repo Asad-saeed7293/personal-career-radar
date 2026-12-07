@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import briefings, dashboard, discoveries, export, health, missions, projects, resources, settings as settings_routes, skills
+from app.api.routes import admin, auth, briefings, dashboard, discoveries, export, health, missions, projects, resources, settings as settings_routes, skills
 from app.config import get_settings
 from app.services.scheduler_service import SchedulerService
 from app.utils.errors import ApiError
@@ -52,6 +52,8 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(health.router, prefix="/api")
+    app.include_router(auth.router, prefix="/api")
+    app.include_router(admin.router, prefix="/api")
     app.include_router(discoveries.router, prefix="/api")
     app.include_router(dashboard.router, prefix="/api")
     app.include_router(skills.router, prefix="/api")

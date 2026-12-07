@@ -137,7 +137,7 @@ export function DiscoveryCard({ discovery }: { discovery: Discovery }) {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{discovery.summary}</p>
+        <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{discovery.summary}</p>
         {discovery.category === "podcast_episode" && (
           <p className="text-xs text-muted-foreground">
             Episode link from the show feed. Transcript or detailed episode notes are shown only when supplied by the source.

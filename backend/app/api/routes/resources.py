@@ -6,7 +6,10 @@ from app.database import get_db
 from app.models.discovery import Discovery
 from app.schemas.discovery_schemas import DiscoveryRead
 
-router = APIRouter()
+from app.api.deps_auth import require_current_user
+
+
+router = APIRouter(dependencies=[Depends(require_current_user)])
 
 _RESOURCE_CATEGORIES = ["research_paper", "huggingface_model", "hacker_news"]
 
