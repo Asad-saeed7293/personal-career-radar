@@ -15,7 +15,10 @@ from app.schemas.mission_schemas import (
 from app.services.mission_service import InvalidStatusError, MissionService
 from app.utils.errors import ApiError
 
-router = APIRouter()
+from app.api.deps_auth import require_current_user
+
+
+router = APIRouter(dependencies=[Depends(require_current_user)])
 
 
 @router.get("/missions", response_model=list[MissionRead])
@@ -26,7 +29,10 @@ def list_missions(db: Session = Depends(get_db)) -> list[MissionRead]:
 
 @router.post("/missions", response_model=MissionRead)
 def create_mission(payload: MissionCreate, db: Session = Depends(get_db)) -> MissionRead:
-    mission = MissionService(db).create_manual(payload)
+    try:
+        mission = MissionService(db).create_manual(payload)
+    except ValueError as exc:
+        raise ApiError(400, "invalid_mission_source", str(exc)) from exc
     return MissionRead.model_validate(mission)
 
 
@@ -60,7 +66,7 @@ def update_criterion(
     mission_id: int, criterion_id: int, payload: CriterionUpdateRequest, db: Session = Depends(get_db)
 ) -> MissionRead:
     service = MissionService(db)
-    service.set_acceptance_criterion(criterion_id, payload.is_met)
+    service.set_acceptance_criterion(mission_id, criterion_id, payload.is_met)
     repo = MissionRepo(db)
     mission = repo.get(mission_id)
     if mission is None:

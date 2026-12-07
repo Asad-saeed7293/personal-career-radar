@@ -31,10 +31,10 @@ export function MissionForm() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" />}>New mission</DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" />}>New task</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create a mission</DialogTitle>
+          <DialogTitle>Create a learning task</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">
@@ -50,8 +50,13 @@ export function MissionForm() {
             <Input value={useCase} onChange={(event) => setUseCase(event.target.value)} required />
           </label>
           <Button type="submit" disabled={createMission.isPending}>
-            {createMission.isPending ? "Creating..." : "Create mission"}
+            {createMission.isPending ? "Creating..." : "Create task"}
           </Button>
+          {createMission.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not create task: {createMission.error.message}
+            </p>
+          )}
         </form>
       </DialogContent>
     </Dialog>
